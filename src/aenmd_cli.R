@@ -68,8 +68,6 @@ if ( clargs$verbose ) {
 
 #- read in VCF without the genotypes
 vcf      <- VariantAnnotation::readVcf(clargs$input, param = VariantAnnotation::ScanVcfParam(geno=NA))
-rr_c     <- SummarizedExperiment::rowRanges(vcf)
-rr_c$sky <- paste0( GenomicRanges::seqnames(rr_c) |> as.character(), ':',  GenomicRanges::start(rr_c))
 vcf      <- VariantAnnotation::expand(vcf)
 
 #- split ranges and info
@@ -99,8 +97,8 @@ if ( clargs$verbose ) {
 } 
 ipt <- aenmd::process_variants(vcf_rng, verbose = FALSE)
 if(length(ipt) == 0){
-    cli_alert('Input file does not contain variants passing the filtering process. No ouput file will be created. Quitting.')
-    q(save = FALSE, runLast = FALSE)
+    cli_alert('Input file does not contain variants passing the filtering process. No output file will be created. Quitting.')
+    q(save = "no", runLast = FALSE)
 }
 if ( clargs$verbose ) { 
     cli_text("done.")

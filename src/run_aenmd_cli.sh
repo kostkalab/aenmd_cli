@@ -6,7 +6,7 @@
 #==========================================
 
 #- image string for aenmd_cli container at ghcr.io
-IMG_STR="ghcr.io/kostkalab/aenmd_cli:v0.3.7"
+IMG_STR="${AENMD_CLI_IMAGE:-ghcr.io/kostkalab/aenmd_cli:v0.4.0}"
 
 #- option parsin (getopts)
 #-------------------------
@@ -81,21 +81,19 @@ shift $((OPTIND-1))
 
 #- don't overwrite existing results
 #----------------------------------
-if [[ -f "$opt_fle" ]]; then
-    echo "Output file $opt_fle exists. Not overwriting it. Exiting."
+if [[ -f "$opt_file" ]]; then
+    echo "Output file $opt_file exists. Not overwriting it. Exiting."
     exit 0
 fi
 
 #- if we don't use a container
 #-----------------------------
 if [[ ! -z "$bare" ]]; then
-  $bare/aenmd_cli.R     \
-          -i $ipt_file  \
-          -o $opt_file  \
-          -5 $dist_5    \
-          -3 $dist_3
-
-  exit 0
+  exec "$bare/aenmd_cli.R" \
+          -i "$ipt_file" \
+          -o "$opt_file" \
+          -5 "$dist_5" \
+          -3 "$dist_3"
 fi
 
 #- if we are running docker inside a vm

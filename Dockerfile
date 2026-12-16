@@ -1,6 +1,7 @@
-FROM bioconductor/bioconductor_docker:RELEASE_3_17
+ARG BIOCONDUCTOR_IMAGE=bioconductor/bioconductor_docker:RELEASE_3_24-r-4.6.2
+FROM ${BIOCONDUCTOR_IMAGE}
 
-ARG aenmd_pack=aenmd_0.3.11.tar.gz
+ARG aenmd_pack=aenmd_0.4.0.tar.gz
 ARG aenmd_dat_pack=aenmd.data.ensdb.v105_0.3.2.tar.gz
 
 #- install R dependencies
@@ -11,7 +12,7 @@ RUN R -e 'BiocManager::install("dplyr")'    	 			        && \
     R -e 'BiocManager::install("future")' 	 		                && \
     R -e 'BiocManager::install("GenomeInfoDb")' 	 		        && \
     R -e 'BiocManager::install("janitor")' 	 		                && \
-    R -e 'BiocManager::install("parallel")' 	 		            && \
+    R -e 'BiocManager::install("BiocFileCache", ask = FALSE, update = FALSE)' && \
     R -e 'BiocManager::install("pbapply")' 	 		                && \
     R -e 'BiocManager::install("purrr")' 	 		                && \
     R -e 'BiocManager::install("R.utils")' 	 		                && \
@@ -32,9 +33,9 @@ COPY ./src/aenmd_cli.R     /aenmd/src
 RUN R -e 'BiocManager::install("here")'                     && \
     R -e 'BiocManager::install("AnnotationFilter")'         && \
     R -e 'BiocManager::install("argparse")'                 && \
-    R -e 'install.packages("/aenmd/dat/'$aenmd_dat_pack'")' && \
-    R -e 'install.packages("/aenmd/dat/'$aenmd_pack'")'     && \
-    rm /aenmd/dat/$aenmd_dat_pack /aenmd/dat/$aenmd_pack    #- dont need them any more
+    R CMD INSTALL "/aenmd/dat/$aenmd_dat_pack"             && \
+    R CMD INSTALL "/aenmd/dat/$aenmd_pack"                 && \
+    rm "/aenmd/dat/$aenmd_dat_pack" "/aenmd/dat/$aenmd_pack"
 
 #- clean-up
 RUN apt-get clean               && \

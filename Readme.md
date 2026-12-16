@@ -4,8 +4,10 @@
 ### Command line interface for the aenmd R package
 
 - [Introduction](#introduction)
-- [Quickstart with docker](#quickstart-with-docker)
-- [Using the CLI without docker](#running-aenmd_cli-without-docker)
+- [Quickstart with Docker or Podman](#quickstart-with-docker-or-podman)
+- [Running the previous release](#running-the-previous-release)
+- [Using the CLI without Docker](#using-aenmd_cli-without-docker)
+- [Building and testing the 0.4.0 image](#building-and-testing-the-040-image)
 - [Notes](#notes-about-aenmd_cli-with-docker)
     - [Interacting with the container directly](#running-aenmd_clir-directly)
     - [Input/output when docker is running in a VM](#inputoutput-files-when-docker-is-running-in-a-virtual-machine)
@@ -16,40 +18,28 @@ This repository contains a simple command line interface (CLI) for the `aenmd` `
 
 With the CLI this can be done  without interacting with the  `R programming language` directly, and `aenmd` can be integrated into processing workflows more easily. We also provide a Dockerfile (and image).
 
-#### Quickstart with docker / podman
+The CLI 0.4.0 image uses aenmd 0.4.0 and the Ensembl 105 annotation data package 0.3.2. Its base image uses Bioconductor 3.24 and R 4.6.2.
 
-Here we assume access to docker is configured and a vcf file `/my/input/file.vcf` is to be analyzed using `aenmd`. Output is to be written to `/my/output/file.vcf`.
+#### Quickstart with Docker or Podman
 
 ```bash
 #- download docker image
-docker pull ghcr.io/kostkalab/aenmd_cli:v0.3.7
+docker pull ghcr.io/kostkalab/aenmd_cli:v0.4.0
 
 #- check if the aenmd_cli image has been installed
 docker image ls | grep aenmd_cli
 #- output should look something like:
-#  ghcr.io/kostkalab/aenmd_cli  v0.3.7    ...
+#  ghcr.io/kostkalab/aenmd_cli  v0.4.0    ...
 
 #- download script to run aenmd
-wget https://raw.githubusercontent.com/kostkalab/aenmd_cli/master/src/run_aenmd_cli.sh
-chmod u+x ./run_aenmd_cl.sh
+wget https://raw.githubusercontent.com/kostkalab/aenmd_cli/v0.4.0/src/run_aenmd_cli.sh
+chmod u+x ./run_aenmd_cli.sh
 #- download input file (example vcf)
-wget https://raw.githubusercontent.com/kostkalab/aenmd/master/inst/extdata/clinvar_20221211_noinfo_sample1k.vcf.gz
-gunzip clinvar_20221211_noinfo_sample1k.vcf.gz
+wget https://raw.githubusercontent.com/kostkalab/aenmd/a3d76fa67e7cdb5581c904d900d52b5f73116023/inst/extdata/clinvar_20221211_noinfo_sample1k.vcf.gz
 
 #- run aenmd_cli container via shell script
-./run_aenmd_cli.sh -i ./clinvar_20221211_noinfo_sample1k.vcf -o aenmd_output_file.vcf
+./run_aenmd_cli.sh -i "$PWD/clinvar_20221211_noinfo_sample1k.vcf.gz" -o "$PWD/aenmd_output_file.vcf"
 ```
-Since we are using docker, we only need one script from the repository.
-We can clean up the rest.
-
-```bash
-#- we actually only need the shell script from the github repository
-cp ./src/run_aenmd_cli.sh ~ && cd .. #- copy to where scripts are kept
-rm -rf aenmd_cli
-cd 
-./run_aenmd_cli.sh -i /my/input/file.vcf -o /my/output/file.vcf
-```
-
 Podman is also an option
 
 ```bash
@@ -80,21 +70,30 @@ Podman is also an option
 #            3'-end are predicted to escape NMD. If omitted: 50
 ```
 
-#### Using `aenmd_cli` without docker
+#### Running the previous release
 
-Of course it is possible to use the CLI without docker. 
-In this case, it will make use of an existing installation of `aenmd` - see [its repository]() for details.
-Also, it is not necessary to pull the docker image.
-There are two ways to use `aenmd_cli` without docker:
+For aenmd 0.3.11, use the CLI `v0.3.7` image and the legacy wrapper pinned below. This revision of the wrapper explicitly selects the `v0.3.7` image. The wrapper in the original `v0.3.7` Git tag uses an unversioned local image name.
+
+```bash
+docker pull ghcr.io/kostkalab/aenmd_cli:v0.3.7
+wget -O run_aenmd_cli-v0.3.7.sh \
+    https://raw.githubusercontent.com/kostkalab/aenmd_cli/6ab725eaa4d8bfd52bd428940e51a653b87fabd5/src/run_aenmd_cli.sh
+chmod u+x ./run_aenmd_cli-v0.3.7.sh
+./run_aenmd_cli-v0.3.7.sh -i /my/input/file.vcf -o /my/output/legacy.vcf
+```
+
+For Podman, use `podman pull` and pass `-p` to the wrapper. The `v0.4.0-bioc317` test image pairs Bioconductor 3.17 with aenmd 0.4.0.
+
+#### Using `aenmd_cli` without Docker
+
+Use an existing R installation with aenmd 0.4.0, its annotation data package, `argparse`, and `cli`. See the [aenmd repository](https://github.com/kostkalab/aenmd) for package installation instructions.
 
 ##### Using `run_aenmd_cli.sh` without docker
 
-This is essentially the same as discussed above, just with th `-b PATH` option selected.
+From the checkout root, use `-b ./src` to point the wrapper to the R script.
 
 ```bash
-#- Don't use a container with the -b option
-#  (here we assume run_aenmd_cli.sh is in the current directory; i.e., PATH = './')
-./run_aenmd_cli.sh -b './' -i /my/input/file.vcf -o /my/output/file.vcf
+./src/run_aenmd_cli.sh -b ./src -i /my/input/file.vcf -o /my/output/file.vcf
 ```
 
 ##### Using `aenmd_cli.R`
@@ -102,11 +101,32 @@ This is essentially the same as discussed above, just with th `-b PATH` option s
 Alternatively, we can forgo `run_aenmd_cli.sh` and run `aenmd_cli.R` directly; for example:
 
 ```bash
-./aenmd_cli.R -i /my/input/file.vcf  \
+./src/aenmd_cli.R -i /my/input/file.vcf  \
               -o /my/output/file.vcf \
               -3 50                  \
               -5 150                 \
 ```
+
+#### Building and testing the 0.4.0 image
+
+Build from the CLI checkout root. The Dockerfile installs the two package tarballs bundled in `dat/`.
+
+```bash
+podman build -t aenmd_cli:v0.4.0 .
+podman build \
+    --build-arg BIOCONDUCTOR_IMAGE=bioconductor/bioconductor_docker:RELEASE_3_17 \
+    -t aenmd_cli:v0.4.0-bioc317 .
+```
+
+The tests use the ClinVar fixture from a sibling `aenmd` checkout. Run the tests with the same Podman account that built the images.
+
+```bash
+./test-container.sh                 # Compare both images with the native ClinVar output
+./test-container.sh --extended      # Check mixed indels, the package suite, and the wrapper
+./test-container.sh --all-variants  # Compare all 1,000 ClinVar inputs alone and in a batch
+```
+
+If you built the images with rootful Podman, run the whole test script with `sudo`, for example `sudo ./test-container.sh --extended`.
 
 #### Notes about `aenmd_cli` with docker
 
@@ -115,16 +135,12 @@ Alternatively, we can forgo `run_aenmd_cli.sh` and run `aenmd_cli.R` directly; f
 Running `run_aenmd_cli.sh` is supposed to make accessing the container supplying `aenmd_cli.R` more intuitive, but it is not necessary:
 
 ```bash
-#- We can interact with the container directly.
-#  (we only need the docker image here) 
-$ docker pull kostkalab/aenmd_cli
-$ docker run docker_aenmd_cli --help
-$ docker run                                                                              \
-    --mount type=bind,readonly=true,src=/my/input/file.vcf,dst=/aenmd/input/input.vcf     \
-    --mount type=bind,readonly=false,src=/my/output/file.vcf,dst=/aenmd/output/output.vcf \
-    aenmd_cli                                                                             \
-    -i /aenmd/input/input.vcf                                                             \
-    -o /aenmd/output/output.vcf
+image=ghcr.io/kostkalab/aenmd_cli:v0.4.0
+docker run --rm "$image" --help
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+    --mount type=bind,src=/my/input,dst=/input,readonly \
+    --mount type=bind,src=/my/output,dst=/output \
+    "$image" -i /input/file.vcf -o /output/file.vcf
 ```
 
 ##### Input/output files when docker is running in a virtual machine
@@ -173,12 +189,11 @@ $ ./run_aenmd_cli.sh -p                  \
 This will essentially result in the following command being executed:
 
 ```bash
-podman run                                                                                       \
-   --mount type=bind,readonly=true,src=/mnt/MYPROJ/input/file.vcf,dst=/aenmd/input/input.vcf     \       
-   --mount type=bind,readonle=false,src=/mnt/MYPROJ/output/file.vcf,dst=/aenmd/output/output.vcf \   
-   aenmd_cli                                                                                     \
-   -i /aenmd/input/input.vcf                                                                     \
-   -o /aenmd/output/output.vcf 
+podman run \
+    --mount type=bind,readonly=true,src=/mnt/MYPROJ/input/file.vcf,dst=/aenmd/input/input.vcf \
+    --mount type=bind,readonly=false,src=/mnt/MYPROJ/output/file.vcf,dst=/aenmd/output/output.vcf \
+    ghcr.io/kostkalab/aenmd_cli:v0.4.0 \
+    -i /aenmd/input/input.vcf -o /aenmd/output/output.vcf
 ```
 
 ##### Example: setting up aenmd_cli using vanilla Ubuntu 22.04
@@ -213,22 +228,22 @@ $ cd
 
 * Next, we pull the `aenmd_cli` container image
 ```
-$ podman pull ghcr.io/kostkalab/aenmd_cli:v0.3.7
+$ podman pull ghcr.io/kostkalab/aenmd_cli:v0.4.0
 $ podman image ls | grep aenmd_cli #- should find it
 ```
 
 * Next, we get the script to run `aenmd_cli` comfortably from the command line
 ```
-$ wget https://raw.githubusercontent.com/kostkalab/aenmd_cli/master/src/run_aenmd_cli.sh
+$ wget https://raw.githubusercontent.com/kostkalab/aenmd_cli/v0.4.0/src/run_aenmd_cli.sh
 $ chmod u+x ./run_aenmd_cli.sh
 ```
 
 * Next, we download an example `vcf` file from the `aenmd` GitHub repository
 ```
-$ wget https://raw.githubusercontent.com/kostkalab/aenmd/master/inst/extdata/clinvar_20221211_noinfo_sample1k.vcf.gz
+$ wget https://raw.githubusercontent.com/kostkalab/aenmd/a3d76fa67e7cdb5581c904d900d52b5f73116023/inst/extdata/clinvar_20221211_noinfo_sample1k.vcf.gz
 ```
 
 * Finally, we run `aenmd` using the container image we pulled from the GitHub container registry:
 ```
-$ ./run_aenmd_cli.sh -p -i ./clinvar_20221211_noinfo_sample1k.vcf.gz -o aenmd_output_file.vcf
+$ ./run_aenmd_cli.sh -p -i "$PWD/clinvar_20221211_noinfo_sample1k.vcf.gz" -o "$PWD/aenmd_output_file.vcf"
 ```
