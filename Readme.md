@@ -5,9 +5,10 @@
 
 - [Introduction](#introduction)
 - [Quickstart with Docker or Podman](#quickstart-with-docker-or-podman)
-- [Running the previous release](#running-the-previous-release)
+- [Selecting an annotation package](#selecting-an-annotation-package)
+- [Running previous releases](#running-previous-releases)
 - [Using the CLI without Docker](#using-aenmd_cli-without-docker)
-- [Building and testing the 0.4.0 image](#building-and-testing-the-040-image)
+- [Building and testing the CLI](#building-and-testing-the-cli)
 - [Notes](#notes-about-aenmd_cli-with-docker)
     - [Interacting with the container directly](#running-aenmd_clir-directly)
     - [Input/output when docker is running in a VM](#inputoutput-files-when-docker-is-running-in-a-virtual-machine)
@@ -18,21 +19,21 @@ This repository contains a simple command line interface (CLI) for the `aenmd` `
 
 With the CLI this can be done  without interacting with the  `R programming language` directly, and `aenmd` can be integrated into processing workflows more easily. We also provide a Dockerfile (and image).
 
-The CLI 0.4.0 image uses aenmd 0.4.0 and the Ensembl 105 annotation data package 0.3.2. Its base image uses Bioconductor 3.24 and R 4.6.2.
+The CLI v0.4.1 image uses aenmd 0.4.0 with GENCODE v50 as the default annotation. It also includes Ensembl 105, GENCODE M39, and GENCODE M33. Its base image uses Bioconductor 3.24 and R 4.6.2.
 
 #### Quickstart with Docker or Podman
 
 ```bash
 #- download docker image
-docker pull ghcr.io/kostkalab/aenmd_cli:v0.4.0
+docker pull ghcr.io/kostkalab/aenmd_cli:v0.4.1
 
 #- check if the aenmd_cli image has been installed
 docker image ls | grep aenmd_cli
 #- output should look something like:
-#  ghcr.io/kostkalab/aenmd_cli  v0.4.0    ...
+#  ghcr.io/kostkalab/aenmd_cli  v0.4.1    ...
 
 #- download script to run aenmd
-wget https://raw.githubusercontent.com/kostkalab/aenmd_cli/v0.4.0/src/run_aenmd_cli.sh
+wget https://raw.githubusercontent.com/kostkalab/aenmd_cli/v0.4.1/src/run_aenmd_cli.sh
 chmod u+x ./run_aenmd_cli.sh
 #- download input file (example vcf)
 wget https://raw.githubusercontent.com/kostkalab/aenmd/a3d76fa67e7cdb5581c904d900d52b5f73116023/inst/extdata/clinvar_20221211_noinfo_sample1k.vcf.gz
@@ -59,6 +60,8 @@ Podman is also an option
 # -I DIR     if podman/docker run inside a VM, directory in the VM where
 #            input file is located
 # -o FILE    output file. If -O given, relative to the directory given there
+# -a PACKAGE annotation data package. The default in CLI v0.4.1 is
+#            aenmd.data.gencode.v50.
 # -O DIR     if podman/docker run inside a VM, directory in the VM where
 #            output file is located
 # -v         print progress
@@ -70,7 +73,49 @@ Podman is also an option
 #            3'-end are predicted to escape NMD. If omitted: 50
 ```
 
-#### Running the previous release
+#### Selecting an annotation package
+
+CLI v0.4.1 defaults to `aenmd.data.gencode.v50`. Select a
+different installed provider with `--annotation PACKAGE` (or `-a PACKAGE`).
+The shell wrapper takes `-a PACKAGE`. Use a VCF on the provider's assembly.
+The output VCF records the provider and its version in the `aenmd` INFO header.
+
+| Provider | Assembly |
+| --- | --- |
+| `aenmd.data.gencode.v50` (default) | Human GRCh38 |
+| `aenmd.data.ensdb.v105` | Human GRCh38 |
+| `aenmd.data.gencode.m39` | Mouse GRCm39 |
+| `aenmd.data.gencode.m33.grcm39` | Mouse GRCm39 |
+
+For a native installation, install the provider into the CLI's R library.
+The [aenmd_data repository](https://github.com/kostkalab/aenmd_data/tree/1d6498128a607180945f1b3ebbefe4098b5ff1cf) has installation instructions.
+
+```bash
+./src/aenmd_cli.R --annotation aenmd.data.gencode.m39 \
+    -i mouse-grcm39.vcf -o mouse-m39.vcf
+```
+
+The v0.4.1 image includes all four providers. For a local build, set
+`AENMD_CLI_IMAGE` to the tag you built.
+
+```bash
+AENMD_CLI_IMAGE=localhost/aenmd_cli:v0.4.1 \
+    ./src/run_aenmd_cli.sh -p -a aenmd.data.gencode.m39 \
+    -i "$PWD/mouse-grcm39.vcf" -o "$PWD/mouse-m39.vcf"
+```
+
+#### Running previous releases
+
+For the original aenmd 0.4.0 CLI with Ensembl 105, use the `v0.4.0` image
+and the wrapper from the matching Git tag.
+
+```bash
+docker pull ghcr.io/kostkalab/aenmd_cli:v0.4.0
+wget -O run_aenmd_cli-v0.4.0.sh \
+    https://raw.githubusercontent.com/kostkalab/aenmd_cli/v0.4.0/src/run_aenmd_cli.sh
+chmod u+x ./run_aenmd_cli-v0.4.0.sh
+./run_aenmd_cli-v0.4.0.sh -i /my/input/file.vcf -o /my/output/v0.4.0.vcf
+```
 
 For aenmd 0.3.11, use the CLI `v0.3.7` image and the legacy wrapper pinned below. This revision of the wrapper explicitly selects the `v0.3.7` image. The wrapper in the original `v0.3.7` Git tag uses an unversioned local image name.
 
@@ -86,7 +131,7 @@ For Podman, use `podman pull` and pass `-p` to the wrapper. The `v0.4.0-bioc317`
 
 #### Using `aenmd_cli` without Docker
 
-Use an existing R installation with aenmd 0.4.0, its annotation data package, `argparse`, and `cli`. See the [aenmd repository](https://github.com/kostkalab/aenmd) for package installation instructions.
+Use an existing R installation with aenmd 0.4.0, its Ensembl 105 dependency, the selected annotation provider, `argparse`, and `cli`. See the [aenmd repository](https://github.com/kostkalab/aenmd) for package installation instructions.
 
 ##### Using `run_aenmd_cli.sh` without docker
 
@@ -107,18 +152,20 @@ Alternatively, we can forgo `run_aenmd_cli.sh` and run `aenmd_cli.R` directly; f
               -5 150                 \
 ```
 
-#### Building and testing the 0.4.0 image
+#### Building and testing the CLI
 
-Build from the CLI checkout root. The Dockerfile installs the two package tarballs bundled in `dat/`.
+Build from the CLI checkout root. The Dockerfile installs the aenmd and
+Ensembl 105 tarballs from `dat/` and downloads the three GENCODE providers
+from a pinned revision of `aenmd_data`.
 
 ```bash
-podman build -t aenmd_cli:v0.4.0 .
-podman build \
-    --build-arg BIOCONDUCTOR_IMAGE=bioconductor/bioconductor_docker:RELEASE_3_17 \
-    -t aenmd_cli:v0.4.0-bioc317 .
+podman build -t localhost/aenmd_cli:v0.4.1 .
+./test-container.sh --annotations
 ```
 
-The tests use the ClinVar fixture from a sibling `aenmd` checkout. Run the tests with the same Podman account that built the images.
+The tests use the ClinVar fixture from a sibling `aenmd` checkout. Run them
+with the same Podman account that built the image. The other test modes below
+target the original `v0.4.0` and `v0.4.0-bioc317` test images.
 
 ```bash
 ./test-container.sh                 # Compare both images with the native ClinVar output
@@ -126,7 +173,7 @@ The tests use the ClinVar fixture from a sibling `aenmd` checkout. Run the tests
 ./test-container.sh --all-variants  # Compare all 1,000 ClinVar inputs alone and in a batch
 ```
 
-If you built the images with rootful Podman, run the whole test script with `sudo`, for example `sudo ./test-container.sh --extended`.
+If you built the images with rootful Podman, run the whole test script with `sudo`, for example `sudo ./test-container.sh --annotations`.
 
 #### Notes about `aenmd_cli` with docker
 
@@ -135,7 +182,7 @@ If you built the images with rootful Podman, run the whole test script with `sud
 Running `run_aenmd_cli.sh` is supposed to make accessing the container supplying `aenmd_cli.R` more intuitive, but it is not necessary:
 
 ```bash
-image=ghcr.io/kostkalab/aenmd_cli:v0.4.0
+image=ghcr.io/kostkalab/aenmd_cli:v0.4.1
 docker run --rm "$image" --help
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
     --mount type=bind,src=/my/input,dst=/input,readonly \
@@ -192,7 +239,7 @@ This will essentially result in the following command being executed:
 podman run \
     --mount type=bind,readonly=true,src=/mnt/MYPROJ/input/file.vcf,dst=/aenmd/input/input.vcf \
     --mount type=bind,readonly=false,src=/mnt/MYPROJ/output/file.vcf,dst=/aenmd/output/output.vcf \
-    ghcr.io/kostkalab/aenmd_cli:v0.4.0 \
+    ghcr.io/kostkalab/aenmd_cli:v0.4.1 \
     -i /aenmd/input/input.vcf -o /aenmd/output/output.vcf
 ```
 
@@ -228,13 +275,13 @@ $ cd
 
 * Next, we pull the `aenmd_cli` container image
 ```
-$ podman pull ghcr.io/kostkalab/aenmd_cli:v0.4.0
+$ podman pull ghcr.io/kostkalab/aenmd_cli:v0.4.1
 $ podman image ls | grep aenmd_cli #- should find it
 ```
 
 * Next, we get the script to run `aenmd_cli` comfortably from the command line
 ```
-$ wget https://raw.githubusercontent.com/kostkalab/aenmd_cli/v0.4.0/src/run_aenmd_cli.sh
+$ wget https://raw.githubusercontent.com/kostkalab/aenmd_cli/v0.4.1/src/run_aenmd_cli.sh
 $ chmod u+x ./run_aenmd_cli.sh
 ```
 

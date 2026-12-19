@@ -6,7 +6,7 @@
 #==========================================
 
 #- image string for aenmd_cli container at ghcr.io
-IMG_STR="${AENMD_CLI_IMAGE:-ghcr.io/kostkalab/aenmd_cli:v0.4.0}"
+IMG_STR="${AENMD_CLI_IMAGE:-ghcr.io/kostkalab/aenmd_cli:v0.4.1}"
 
 #- option parsin (getopts)
 #-------------------------
@@ -22,6 +22,7 @@ run_cmnd="docker run"
 verbose=0
 dist_3="50"
 dist_5="150"
+annotation_args=()
 USAGE="
 usage: $0 [options]
 
@@ -36,6 +37,8 @@ input/output to aenmd_cli.R. Actual options to aenmd_cli.R are long options:
 -I DIR     if podman/docker run inside a VM, directory in the VM where
            input file is located
 -o FILE    output file. If -O given, relative to the directory given there
+-a PACKAGE annotation data package. The default in CLI v0.4.1 is
+           aenmd.data.gencode.v50.
 -O DIR     if podman/docker run inside a VM, directory in the VM where
            output file is located
 -v         print progress
@@ -47,7 +50,7 @@ input/output to aenmd_cli.R. Actual options to aenmd_cli.R are long options:
            3'-end are predicted to escape NMD. If omitted: 50
 "
 
-while getopts "h?vpb:I:i:o:O:3:5:" opt; do
+while getopts "h?vpb:I:i:o:O:3:5:a:" opt; do
   case "$opt" in
     h|\?)
       printf "%s\\n" "$USAGE"
@@ -65,6 +68,8 @@ while getopts "h?vpb:I:i:o:O:3:5:" opt; do
     I)  vm_ipt_dir=$OPTARG
       ;;
     i)  ipt_file=$OPTARG
+      ;;
+    a)  annotation_args=(--annotation "$OPTARG")
       ;;
     p)  run_cmnd="podman run"
       ;;
@@ -93,7 +98,8 @@ if [[ ! -z "$bare" ]]; then
           -i "$ipt_file" \
           -o "$opt_file" \
           -5 "$dist_5" \
-          -3 "$dist_3"
+          -3 "$dist_3" \
+          "${annotation_args[@]}"
 fi
 
 #- if we are running docker inside a vm
@@ -112,6 +118,7 @@ chmod a+rw $opt_file #- need write access for aenmd
 #- for each type of output (.vcf, .vcf.gz, .vcf.bgz)
 #  we run aenmd_cli.R in docker a bit differently:
 #---------------------------------------------------
+run_status=0
 case "$opt_file" in
 *.vcf.gz )
         cnt_opt_file="output.vcf.gz"
@@ -123,7 +130,8 @@ case "$opt_file" in
           -i /aenmd/input/$cnt_ipt_file                                                      \
           -o /aenmd/output/$cnt_opt_file                                                     \
           -5 $dist_5                                                                         \
-          -3 $dist_3
+          -3 $dist_3 \
+          "${annotation_args[@]}" || run_status=$?
         ;;
 *.vcf.bgz )
         #- here we need to also take care of the tabix index, automatically created by aenmd_cli.R
@@ -143,7 +151,8 @@ case "$opt_file" in
           -i /aenmd/input/$cnt_ipt_file                                                                     \
           -o /aenmd/output/$cnt_opt_file                                                                    \
           -5 $dist_5                                                                                        \
-          -3 $dist_3
+          -3 $dist_3 \
+          "${annotation_args[@]}" || run_status=$?
         chmod a-w $opt_file.tbi
         rm ${opt_file%*.bgz} #- wtf? for some reason this file keeps hanging out
         ;;
@@ -157,7 +166,8 @@ case "$opt_file" in
           -i /aenmd/input/$cnt_ipt_file                                                      \
           -o /aenmd/output/$cnt_opt_file                                                     \
           -5 $dist_5                                                                         \
-          -3 $dist_3
+          -3 $dist_3 \
+          "${annotation_args[@]}" || run_status=$?
         ;;
 *)
         # usupported file type
@@ -169,3 +179,4 @@ esac
 #- remove write access from output
 #---------------------------------
 chmod a-w $opt_file
+exit "$run_status"

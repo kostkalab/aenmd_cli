@@ -2,8 +2,8 @@
 set -euo pipefail
 
 mode=${1:-}
-if [[ $# -gt 1 || ( -n "$mode" && "$mode" != --extended && "$mode" != --all-variants ) ]]; then
-    printf 'Usage: %s [--extended | --all-variants]\n' "$0" >&2
+if [[ $# -gt 1 || ( -n "$mode" && "$mode" != --extended && "$mode" != --all-variants && "$mode" != --annotations ) ]]; then
+    printf 'Usage: %s [--extended | --all-variants | --annotations]\n' "$0" >&2
     exit 2
 fi
 
@@ -113,7 +113,49 @@ check_extended() {
     printf 'Container wrapper passed\n'
 }
 
-if [[ "$mode" == --all-variants ]]; then
+check_annotations() {
+    local image=${AENMD_CLI_IMAGE:-localhost/aenmd_cli:v0.4.1}
+    local provider
+    local -a run=(podman run --rm "${container_user[@]}" -e HOME=/tmp -v "$work:/vcf:Z" "$image")
+    podman image exists "$image"
+    cp "$fixture" "$work/clinvar.vcf.gz"
+    printf '##fileformat=VCFv4.2\n##reference=GRCm39\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n10\t3209315\t.\tG\tC\t.\tPASS\t.\n' \
+        > "$work/mouse.vcf"
+
+    "${run[@]}" -i /vcf/clinvar.vcf.gz -o /vcf/default.vcf
+    "${run[@]}" -a aenmd.data.gencode.v50 -i /vcf/clinvar.vcf.gz -o /vcf/v50.vcf
+    grep -F 'with aenmd.data.gencode.v50, version:' "$work/default.vcf" >/dev/null
+    awk '!/^#/ { count++ } END { exit (count != 91) }' "$work/default.vcf"
+    diff -u "$work/default.vcf" "$work/v50.vcf"
+
+    "${run[@]}" -a aenmd.data.ensdb.v105 -i /vcf/clinvar.vcf.gz -o /vcf/ensdb.vcf
+    grep -F 'with aenmd.data.ensdb.v105, version:' "$work/ensdb.vcf" >/dev/null
+    awk '!/^#/' "$work/ensdb.vcf" | LC_ALL=C sort > "$work/ensdb.records"
+    printf '%s  %s\n' "$expected" "$work/ensdb.records" | sha256sum -c -
+
+    for provider in aenmd.data.gencode.m33.grcm39 aenmd.data.gencode.m39; do
+        "${run[@]}" --annotation "$provider" -i /vcf/mouse.vcf -o "/vcf/$provider.vcf"
+        grep -F "with $provider, version:" "$work/$provider.vcf" >/dev/null
+        grep -F 'ENSMUST00000170893.3|1:1:0:0:0:0' "$work/$provider.vcf" >/dev/null
+    done
+
+    if "${run[@]}" -a no.such.annotation.provider -i /vcf/mouse.vcf -o /vcf/invalid.vcf \
+        > "$work/invalid.log" 2>&1; then
+        printf 'Expected an unavailable annotation package to fail\n' >&2
+        return 1
+    fi
+    grep -F 'Cannot load annotation package' "$work/invalid.log" >/dev/null
+    test ! -e "$work/invalid.vcf"
+
+    AENMD_CLI_IMAGE="$image" "$repo/src/run_aenmd_cli.sh" -p -a aenmd.data.gencode.m39 \
+        -i "$work/mouse.vcf" -o "$work/wrapper-m39.vcf"
+    diff -u "$work/aenmd.data.gencode.m39.vcf" "$work/wrapper-m39.vcf"
+    printf 'Annotation selection and default passed\n'
+}
+
+if [[ "$mode" == --annotations ]]; then
+    check_annotations
+elif [[ "$mode" == --all-variants ]]; then
     image=localhost/aenmd_cli:v0.4.0
     podman image exists "$image"
     cp "$fixture" "$work/clinvar.vcf.gz"

@@ -22,6 +22,14 @@ argmts$add_argument("-i", "--input", type="character", default=NULL,
     help="Input VCF file")
 argmts$add_argument("-o", "--output", type="character", default=NULL, 
     help="Output VCF file")
+argmts$add_argument(
+  "-a", "--annotation",
+  default = "aenmd.data.gencode.v50",
+  help = paste(
+    "Installed aenmd annotation package (default: %(default)s).",
+    "The input VCF assembly must match the package."
+  )
+)
 argmts$add_argument("-5","--dist_5p", type="integer", default=150, 
     help="Distance for CSS-proximal NMD escape rule")
 argmts$add_argument("-3", "--dist_3p", type="integer", default=50, 
@@ -56,8 +64,32 @@ if ( clargs$verbose ) {
     message("Loading aenmd package and annotations ...", appendLF = FALSE)
 } 
 suppressPackageStartupMessages(library("aenmd"))
+annotation <- clargs$annotation
+if (!identical(annotation, aenmd::ad_get_packagename())) {
+  if (!nzchar(annotation) || !requireNamespace(annotation, quietly = TRUE)) {
+    cli_abort(c(
+      "Cannot load annotation package {.pkg {annotation}}.",
+      "i" = "Install it and its dependencies."
+    ))
+  }
+  accessors <- c(
+    "ad_get_genome", "ad_get_txs", "ad_get_txs_mask", "ad_get_spl_mask",
+    "ad_get_cds_by_tx", "ad_get_exns_by_tx", "ad_is_single_exn_tx",
+    "ad_is_ptc_snv"
+  )
+  has_accessor <- vapply(
+    accessors, exists, logical(1),
+    envir = asNamespace(annotation),
+    mode = "function", inherits = FALSE
+  )
+  if (!all(has_accessor)) {
+    cli_abort("Package {.pkg {annotation}} lacks aenmd annotation accessors.")
+  }
+  aenmd::ad_swap_annotation(annotation)
+}
 if ( clargs$verbose ) { 
     cli_text("done.")
+    cli_text("Using {.pkg {annotation}} ({aenmd::ad_get_genome()}).")
 } 
 
 #- read input VCF file
