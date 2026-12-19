@@ -117,7 +117,10 @@ check_annotations() {
     local image=${AENMD_CLI_IMAGE:-localhost/aenmd_cli:v0.4.1}
     local provider
     local -a run=(podman run --rm "${container_user[@]}" -e HOME=/tmp -v "$work:/vcf:Z" "$image")
-    podman image exists "$image"
+    if ! podman image exists "$image"; then
+        printf 'Podman could not find %s. Build or tag it using the same Podman account that runs this test.\n' "$image" >&2
+        return 1
+    fi
     cp "$fixture" "$work/clinvar.vcf.gz"
     printf '##fileformat=VCFv4.2\n##reference=GRCm39\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n10\t3209315\t.\tG\tC\t.\tPASS\t.\n' \
         > "$work/mouse.vcf"
